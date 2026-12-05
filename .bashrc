@@ -1,6 +1,16 @@
 # mise shims for non-interactive shells (scripts, agents, ssh commands)
 [ -x "$HOME/.local/bin/mise" ] && eval "$("$HOME/.local/bin/mise" activate bash --shims)"
 
+# macOS SSH logins (sshd or Tailscale SSH) don't inherit the desktop session's
+# launchd ssh-agent, the one with keychain integration. Reuse it unless an
+# agent was forwarded. Above the interactive guard so `ssh host cmd` gets it too.
+if [[ $OSTYPE == darwin* && -n $SSH_CONNECTION && -z $SSH_AUTH_SOCK ]]; then
+    _sock=$(launchctl print "gui/$UID/com.openssh.ssh-agent" 2>/dev/null |
+        awk '/SSH_AUTH_SOCK =>/ {print $3; exit}')
+    [[ -S $_sock ]] && export SSH_AUTH_SOCK=$_sock
+    unset _sock
+fi
+
 # Skip if not interactive (safe-guard for scp, rsync, non-interactive ssh).
 case $- in *i*) ;; *) return ;; esac
 
